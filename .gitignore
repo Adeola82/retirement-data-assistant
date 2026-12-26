@@ -1,0 +1,16 @@
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Generated data: rebuilt by the pipeline
+data/
+
+# dbt output
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+logs/
+
+# Mac
+.DS_Store

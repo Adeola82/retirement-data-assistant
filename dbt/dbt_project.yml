@@ -1,0 +1,24 @@
+name: retirement_data
+version: "1.0.0"
+profile: retirement_data
+require-dbt-version: [">=1.12.0", "<2.0.0"]
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+
+# Do not send usage statistics to dbt Labs.
+flags:
+  send_anonymous_usage_stats: false
+
+# Each folder is one layer. Every model is stored as a table and fully
+# rebuilt on each run.
+models:
+  retirement_data:
+    +materialized: table
+    silver:
+      +schema: silver
+    quarantine:
+      +schema: quarantine
+    gold:
+      +schema: gold

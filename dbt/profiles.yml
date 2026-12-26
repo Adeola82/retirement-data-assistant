@@ -1,0 +1,10 @@
+# Connection settings. DuckDB is a local file, so there are no passwords.
+# The default path assumes dbt is run from this dbt folder. Tests set
+# WAREHOUSE_PATH to use a temporary copy instead of the real warehouse.
+retirement_data:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('WAREHOUSE_PATH', '../data/warehouse.duckdb') }}"
+      threads: 4

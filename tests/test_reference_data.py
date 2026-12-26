@@ -6,8 +6,6 @@ from datetime import date
 
 import pytest
 
-from retirement_data import generate
-
 
 def read(path):
     with path.open(newline="", encoding="utf-8") as handle:
@@ -19,13 +17,6 @@ def group(rows, key):
     for row in rows:
         grouped[row[key]].append(row)
     return grouped
-
-
-@pytest.fixture(scope="module")
-def folder(tmp_path_factory):
-    path = tmp_path_factory.mktemp("source")
-    generate.generate_all(path, seed=42)
-    return path
 
 
 @pytest.fixture(scope="module")
@@ -55,18 +46,17 @@ def test_exact_counts(folder, plans, people):
     assert len(people) == 5_000
 
 
-def test_same_seed_gives_identical_files(folder, tmp_path):
-    generate.generate_all(tmp_path, seed=42)
-    names = {path.name for path in folder.iterdir()}
-    assert names == {path.name for path in tmp_path.iterdir()}
+def test_same_seed_gives_identical_files(generated):
+    names = {path.name for path in generated["first"].iterdir()}
+    assert len(names) == 6
+    assert names == {path.name for path in generated["repeat"].iterdir()}
     for name in names:
-        assert (folder / name).read_bytes() == (tmp_path / name).read_bytes(), name
+        assert (generated["first"] / name).read_bytes() == (generated["repeat"] / name).read_bytes(), name
 
 
-def test_different_seed_gives_different_people(folder, tmp_path):
-    generate.generate_all(tmp_path, seed=43)
-    name = "participant_history.csv"
-    assert (folder / name).read_bytes() != (tmp_path / name).read_bytes()
+def test_different_seed_gives_different_data(generated):
+    for name in ("participant_history.csv", "contributions.csv"):
+        assert (generated["first"] / name).read_bytes() != (generated["other_seed"] / name).read_bytes()
 
 
 def test_versions_are_in_date_order_without_repeats(plans, people):

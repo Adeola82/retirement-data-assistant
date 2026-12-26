@@ -11,7 +11,10 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest==9.2.0"]
+dev = [
+    "pytest==9.2.0",
+    "pyyaml==6.0.5",
+]
 
 # The code is run from this folder and is not installed as a package.
 [tool.uv]

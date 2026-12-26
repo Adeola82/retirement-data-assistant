@@ -1,0 +1,48 @@
+version: 2
+
+sources:
+  - name: ops
+    schema: ops
+    description: "A record of every pipeline run. It is kept when the other tables are rebuilt."
+    tables:
+      - name: pipeline_run
+        description: "One row = one run of the pipeline. Check that the latest run is SUCCESS before using gold tables."
+        columns:
+          - name: run_id
+            description: "Unique ID of the pipeline run."
+          - name: started_at
+            description: "When the run started, in UTC."
+          - name: ended_at
+            description: "When the run ended, in UTC. Empty while running, or if the run was killed."
+          - name: status
+            description: "RUNNING, SUCCESS or FAILED. RUNNING with no program active means the run was killed."
+          - name: random_seed
+            description: "Seed given to the run. The same seed creates the same fake data."
+          - name: source_row_count
+            description: "Data rows loaded from the source files, including bad rows but not control totals. Empty if loading failed."
+          - name: gold_row_count
+            description: "Rows in all gold tables. Empty if gold was not built."
+          - name: quarantined_row_count
+            description: "Rows rejected into quarantine. Empty if quarantine was not built."
+          - name: error_message
+            description: "What went wrong. Empty on success."
+
+      - name: pipeline_step
+        description: "One row = one step of one run, such as loading a table or running tests."
+        columns:
+          - name: run_id
+            description: "Pipeline run the step belongs to."
+          - name: step_name
+            description: "Name of the step. Unique within a run."
+          - name: layer
+            description: "Part of the pipeline: source, bronze, silver, quarantine, gold or test."
+          - name: started_at
+            description: "When the step started, in UTC."
+          - name: ended_at
+            description: "When the step ended, in UTC. Empty while running, or if the run was killed."
+          - name: status
+            description: "RUNNING, SUCCESS or FAILED."
+          - name: row_count
+            description: "Rows in the finished table. Empty for steps that do not build a table."
+          - name: error_message
+            description: "What went wrong. Empty on success."

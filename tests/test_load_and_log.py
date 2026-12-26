@@ -4,33 +4,20 @@ import csv
 import shutil
 import subprocess
 import sys
-from pathlib import Path
 
-import duckdb
 import pytest
 import yaml
+from helpers import PROJECT, copy_source, query
 
 from retirement_data import pipeline
 from retirement_data.load import FILE_COLUMNS, SourceFileError
-
-PROJECT = Path(__file__).resolve().parents[1]
-
-
-def query(data_dir, sql):
-    with duckdb.connect(str(data_dir / "warehouse.duckdb"), read_only=True) as connection:
-        return connection.sql(sql).fetchall()
-
-
-def copy_source(generated, target):
-    shutil.copytree(generated["first"] / "source", target / "source")
-    return target
 
 
 @pytest.fixture(scope="module")
 def loaded(generated, tmp_path_factory):
     """A data folder after one successful run. Tests must not change it."""
     data_dir = copy_source(generated, tmp_path_factory.mktemp("loaded"))
-    pipeline.run(data_dir, generate=False)
+    pipeline.run(data_dir, generate=False, build_models=False)
     return data_dir
 
 
@@ -106,7 +93,7 @@ def test_missing_file_is_logged_and_nothing_is_loaded(ready):
     before = query(ready, "select distinct _run_id from bronze.contributions")
     (ready / "source" / "contributions.csv").unlink()
     with pytest.raises(SourceFileError):
-        pipeline.run(ready, generate=False)
+        pipeline.run(ready, generate=False, build_models=False)
 
     runs = query(ready, "select status, ended_at is not null, error_message from ops.pipeline_run order by started_at")
     assert [run[0] for run in runs] == ["SUCCESS", "FAILED"]
@@ -122,7 +109,7 @@ def test_incomplete_file_fails_and_bronze_keeps_the_last_good_load(ready):
     path = ready / "source" / "loan_transactions.csv"
     path.write_text("".join(path.read_text().splitlines(keepends=True)[:-5]))
     with pytest.raises(SourceFileError, match="the sender sent"):
-        pipeline.run(ready, generate=False)
+        pipeline.run(ready, generate=False, build_models=False)
     assert query(ready, "select distinct _run_id from bronze.funds") == before
     assert query(ready, "select step_name from ops.pipeline_step where status = 'FAILED'") == [
         ("bronze.loan_transactions",)
@@ -133,7 +120,7 @@ def test_renamed_column_fails(ready):
     path = ready / "source" / "funds.csv"
     path.write_text(path.read_text().replace("fund_name", "name", 1))
     with pytest.raises(SourceFileError, match="unexpected columns"):
-        pipeline.run(ready, generate=False)
+        pipeline.run(ready, generate=False, build_models=False)
 
 
 def test_killed_run_stays_running(ready):
@@ -144,7 +131,7 @@ sys.path.insert(0, {str(PROJECT / 'src')!r})
 from pathlib import Path
 from retirement_data import load, pipeline
 load.check_row_count = lambda *args: os._exit(9)
-pipeline.run(Path({str(ready)!r}), generate=False)
+pipeline.run(Path({str(ready)!r}), generate=False, build_models=False)
 """
     result = subprocess.run([sys.executable, "-c", program], timeout=60)
     assert result.returncode == 9
@@ -154,7 +141,7 @@ pipeline.run(Path({str(ready)!r}), generate=False)
     steps = query(ready, "select step_name, ended_at from ops.pipeline_step where status = 'RUNNING'")
     assert steps == [("bronze.funds", None)]
     # The database still works, and the next run succeeds.
-    pipeline.run(ready, generate=False)
+    pipeline.run(ready, generate=False, build_models=False)
     statuses = query(ready, "select status from ops.pipeline_run order by started_at")
     assert statuses == [("SUCCESS",), ("RUNNING",), ("SUCCESS",)]
 

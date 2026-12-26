@@ -90,6 +90,16 @@ class RunLog:
             raise
         self._finish_step(step_name, "SUCCESS", result.row_count, None)
 
+    def add_finished_step(self, step_name, layer, started_at, ended_at, row_count=None, error_message=None):
+        """Log a step that another program, such as dbt, has already run."""
+        self.write(
+            "insert into ops.pipeline_step values (?, ?, ?, ?, ?, ?, ?, ?)",
+            [
+                self.run_id, step_name, layer, started_at, ended_at,
+                "FAILED" if error_message else "SUCCESS", row_count, error_message,
+            ],
+        )
+
     def _finish_step(self, step_name, status, row_count, error_message):
         self.write(
             """

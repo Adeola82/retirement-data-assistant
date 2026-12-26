@@ -1,0 +1,534 @@
+version: 2
+
+models:
+  - name: funds
+    description: "One row = one fund. Only valid rows, with real dates and numbers."
+    columns:
+      - name: fund_id
+        description: "Fund's permanent ID."
+        data_tests:
+          - not_null
+          - unique
+      - name: fund_name
+        description: "Invented fund name."
+        data_tests:
+          - not_null
+      - name: asset_class
+        description: "Type of investment: STOCK, BOND, TARGET_DATE or STABLE_VALUE."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['STOCK', 'BOND', 'TARGET_DATE', 'STABLE_VALUE']
+      - name: risk_level
+        description: "Risk from 1 (lowest) to 5 (highest)."
+        data_tests:
+          - not_null
+      - name: expense_ratio
+        description: "Yearly cost as a share of the investment. 0.0050 means 0.50%."
+        data_tests:
+          - not_null
+      - name: _source_file
+        description: "Name of the file the row came from."
+        data_tests:
+          - not_null
+      - name: _source_row_number
+        description: "Position of the row in its file. The first row after the header is 1."
+        data_tests:
+          - not_null
+
+  - name: checked_funds
+    description: "One row = one fund. Working table that holds valid and faulty rows together. Use funds for analysis."
+    columns:
+      - name: fund_id
+        description: "Fund's permanent ID."
+      - name: fund_name
+        description: "Invented fund name."
+      - name: asset_class
+        description: "Type of investment: STOCK, BOND, TARGET_DATE or STABLE_VALUE."
+      - name: risk_level
+        description: "Risk from 1 (lowest) to 5 (highest)."
+      - name: expense_ratio
+        description: "Yearly cost as a share of the investment. 0.0050 means 0.50%."
+      - name: _source_file
+        description: "Name of the file the row came from."
+      - name: _source_row_number
+        description: "Position of the row in its file. The first row after the header is 1."
+      - name: failed_checks
+        description: "Every rule the row breaks, each with a reason code and an explanation. Empty when the row is valid."
+
+  - name: plan_history
+    description: "One row = one plan's details from one effective date. Only valid rows, with real dates and numbers."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [plan_id, effective_date]
+    columns:
+      - name: plan_id
+        description: "Plan's permanent ID."
+        data_tests:
+          - not_null
+      - name: effective_date
+        description: "First day these details apply."
+        data_tests:
+          - not_null
+      - name: plan_name
+        description: "Invented plan name."
+        data_tests:
+          - not_null
+      - name: sponsor_name
+        description: "Invented name of the employer that offers the plan."
+        data_tests:
+          - not_null
+      - name: plan_type
+        description: "Type of plan: 401K or 403B."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['401K', '403B']
+      - name: employer_match_rate
+        description: "Share of employee savings that the employer matches. 0.50 means 50 cents per dollar."
+        data_tests:
+          - not_null
+      - name: match_limit_rate
+        description: "Highest share of salary that is matched. 0.06 means 6%."
+        data_tests:
+          - not_null
+      - name: _source_file
+        description: "Name of the file the row came from."
+        data_tests:
+          - not_null
+      - name: _source_row_number
+        description: "Position of the row in its file. The first row after the header is 1."
+        data_tests:
+          - not_null
+
+  - name: checked_plan_history
+    description: "One row = one plan's details from one effective date. Working table that holds valid and faulty rows together. Use plan_history for analysis."
+    columns:
+      - name: plan_id
+        description: "Plan's permanent ID."
+      - name: effective_date
+        description: "First day these details apply."
+      - name: plan_name
+        description: "Invented plan name."
+      - name: sponsor_name
+        description: "Invented name of the employer that offers the plan."
+      - name: plan_type
+        description: "Type of plan: 401K or 403B."
+      - name: employer_match_rate
+        description: "Share of employee savings that the employer matches. 0.50 means 50 cents per dollar."
+      - name: match_limit_rate
+        description: "Highest share of salary that is matched. 0.06 means 6%."
+      - name: _source_file
+        description: "Name of the file the row came from."
+      - name: _source_row_number
+        description: "Position of the row in its file. The first row after the header is 1."
+      - name: failed_checks
+        description: "Every rule the row breaks, each with a reason code and an explanation. Empty when the row is valid."
+
+  - name: participant_history
+    description: "One row = one participant's full details from one effective date. Only valid rows, with real dates and numbers."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [participant_id, effective_date]
+    columns:
+      - name: participant_id
+        description: "Participant's permanent ID."
+        data_tests:
+          - not_null
+      - name: effective_date
+        description: "First day these details apply."
+        data_tests:
+          - not_null
+      - name: first_name
+        description: "Invented first name. Personal data."
+        data_tests:
+          - not_null
+      - name: last_name
+        description: "Invented last name. Personal data."
+        data_tests:
+          - not_null
+      - name: birth_date
+        description: "Invented birth date. Personal data."
+        data_tests:
+          - not_null
+      - name: hire_date
+        description: "Date the participant was hired."
+        data_tests:
+          - not_null
+      - name: termination_date
+        description: "Date employment ended. Empty while the participant is still employed."
+      - name: employment_status
+        description: "ACTIVE or TERMINATED."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['ACTIVE', 'TERMINATED']
+      - name: street_address
+        description: "Invented street address. Personal data."
+        data_tests:
+          - not_null
+      - name: city
+        description: "Invented city. Personal data."
+        data_tests:
+          - not_null
+      - name: state_code
+        description: "Two-letter US state code. Personal data."
+        data_tests:
+          - not_null
+      - name: postal_code
+        description: "Postal code that is not assigned to a real place. Personal data."
+        data_tests:
+          - not_null
+      - name: annual_salary
+        description: "Yearly salary in US dollars. Personal data."
+        data_tests:
+          - not_null
+      - name: plan_id
+        description: "Plan the participant belongs to from this date."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('plan_history')
+                field: plan_id
+      - name: _source_file
+        description: "Name of the file the row came from."
+        data_tests:
+          - not_null
+      - name: _source_row_number
+        description: "Position of the row in its file. The first row after the header is 1."
+        data_tests:
+          - not_null
+
+  - name: checked_participant_history
+    description: "One row = one participant's full details from one effective date. Working table that holds valid and faulty rows together. Use participant_history for analysis."
+    columns:
+      - name: participant_id
+        description: "Participant's permanent ID."
+      - name: effective_date
+        description: "First day these details apply."
+      - name: first_name
+        description: "Invented first name. Personal data."
+      - name: last_name
+        description: "Invented last name. Personal data."
+      - name: birth_date
+        description: "Invented birth date. Personal data."
+      - name: hire_date
+        description: "Date the participant was hired."
+      - name: termination_date
+        description: "Date employment ended. Empty while the participant is still employed."
+      - name: employment_status
+        description: "ACTIVE or TERMINATED."
+      - name: street_address
+        description: "Invented street address. Personal data."
+      - name: city
+        description: "Invented city. Personal data."
+      - name: state_code
+        description: "Two-letter US state code. Personal data."
+      - name: postal_code
+        description: "Postal code that is not assigned to a real place. Personal data."
+      - name: annual_salary
+        description: "Yearly salary in US dollars. Personal data."
+      - name: plan_id
+        description: "Plan the participant belongs to from this date."
+      - name: _source_file
+        description: "Name of the file the row came from."
+      - name: _source_row_number
+        description: "Position of the row in its file. The first row after the header is 1."
+      - name: failed_checks
+        description: "Every rule the row breaks, each with a reason code and an explanation. Empty when the row is valid."
+
+  - name: contributions
+    description: "One row = one contribution for one participant, plan, pay date, fund and source. Only valid rows, with real dates and numbers."
+    columns:
+      - name: contribution_id
+        description: "Unique ID of the contribution."
+        data_tests:
+          - not_null
+          - unique
+      - name: participant_id
+        description: "Participant's permanent ID."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('participant_history')
+                field: participant_id
+      - name: plan_id
+        description: "Plan that received the contribution."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('plan_history')
+                field: plan_id
+      - name: fund_id
+        description: "Fund the money was invested in."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('funds')
+                field: fund_id
+      - name: pay_date
+        description: "Pay date on which the contribution was made."
+        data_tests:
+          - not_null
+      - name: contribution_source
+        description: "Who paid and how it is taxed: EMPLOYEE_PRETAX, EMPLOYEE_ROTH or EMPLOYER_MATCH."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['EMPLOYEE_PRETAX', 'EMPLOYEE_ROTH', 'EMPLOYER_MATCH']
+      - name: contribution_amount
+        description: "Amount contributed, in US dollars."
+        data_tests:
+          - not_null
+      - name: _source_file
+        description: "Name of the file the row came from."
+        data_tests:
+          - not_null
+      - name: _source_row_number
+        description: "Position of the row in its file. The first row after the header is 1."
+        data_tests:
+          - not_null
+
+  - name: checked_contributions
+    description: "One row = one contribution for one participant, plan, pay date, fund and source. Working table that holds valid and faulty rows together. Use contributions for analysis."
+    columns:
+      - name: contribution_id
+        description: "Unique ID of the contribution."
+      - name: participant_id
+        description: "Participant's permanent ID."
+      - name: plan_id
+        description: "Plan that received the contribution."
+      - name: fund_id
+        description: "Fund the money was invested in."
+      - name: pay_date
+        description: "Pay date on which the contribution was made."
+      - name: contribution_source
+        description: "Who paid and how it is taxed: EMPLOYEE_PRETAX, EMPLOYEE_ROTH or EMPLOYER_MATCH."
+      - name: contribution_amount
+        description: "Amount contributed, in US dollars."
+      - name: _source_file
+        description: "Name of the file the row came from."
+      - name: _source_row_number
+        description: "Position of the row in its file. The first row after the header is 1."
+      - name: failed_checks
+        description: "Every rule the row breaks, each with a reason code and an explanation. Empty when the row is valid."
+
+  - name: balances_monthly
+    description: "One row = one participant's balance in one plan and fund for one month. Only valid rows, with real dates and numbers."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [participant_id, plan_id, fund_id, month_end_date]
+    columns:
+      - name: participant_id
+        description: "Participant's permanent ID."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('participant_history')
+                field: participant_id
+      - name: plan_id
+        description: "Plan that holds the balance."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('plan_history')
+                field: plan_id
+      - name: fund_id
+        description: "Fund that holds the balance."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('funds')
+                field: fund_id
+      - name: month_end_date
+        description: "Last day of the month."
+        data_tests:
+          - not_null
+      - name: opening_balance
+        description: "Value at the start of the month, in US dollars."
+        data_tests:
+          - not_null
+      - name: contribution_amount
+        description: "Contributions received during the month, in US dollars."
+        data_tests:
+          - not_null
+      - name: loan_repayment_amount
+        description: "Loan principal and interest paid back in during the month, in US dollars."
+        data_tests:
+          - not_null
+      - name: loan_disbursement_amount
+        description: "Money paid out as loans during the month, in US dollars. Stored as a positive number."
+        data_tests:
+          - not_null
+      - name: net_transfer_amount
+        description: "Money moved in (positive) or out (negative) because of a plan change, in US dollars."
+        data_tests:
+          - not_null
+      - name: investment_gain_loss
+        description: "Market gain (positive) or loss (negative) during the month, in US dollars."
+        data_tests:
+          - not_null
+      - name: closing_balance
+        description: "Value at the end of the month, in US dollars. Do not add across months."
+        data_tests:
+          - not_null
+      - name: _source_file
+        description: "Name of the file the row came from."
+        data_tests:
+          - not_null
+      - name: _source_row_number
+        description: "Position of the row in its file. The first row after the header is 1."
+        data_tests:
+          - not_null
+
+  - name: checked_balances_monthly
+    description: "One row = one participant's balance in one plan and fund for one month. Working table that holds valid and faulty rows together. Use balances_monthly for analysis."
+    columns:
+      - name: participant_id
+        description: "Participant's permanent ID."
+      - name: plan_id
+        description: "Plan that holds the balance."
+      - name: fund_id
+        description: "Fund that holds the balance."
+      - name: month_end_date
+        description: "Last day of the month."
+      - name: opening_balance
+        description: "Value at the start of the month, in US dollars."
+      - name: contribution_amount
+        description: "Contributions received during the month, in US dollars."
+      - name: loan_repayment_amount
+        description: "Loan principal and interest paid back in during the month, in US dollars."
+      - name: loan_disbursement_amount
+        description: "Money paid out as loans during the month, in US dollars. Stored as a positive number."
+      - name: net_transfer_amount
+        description: "Money moved in (positive) or out (negative) because of a plan change, in US dollars."
+      - name: investment_gain_loss
+        description: "Market gain (positive) or loss (negative) during the month, in US dollars."
+      - name: closing_balance
+        description: "Value at the end of the month, in US dollars. Do not add across months."
+      - name: _source_file
+        description: "Name of the file the row came from."
+      - name: _source_row_number
+        description: "Position of the row in its file. The first row after the header is 1."
+      - name: failed_checks
+        description: "Every rule the row breaks, each with a reason code and an explanation. Empty when the row is valid."
+
+  - name: loan_transactions
+    description: "One row = one loan payout or repayment. Only valid rows, with real dates and numbers."
+    columns:
+      - name: loan_transaction_id
+        description: "Unique ID of the loan transaction."
+        data_tests:
+          - not_null
+          - unique
+      - name: loan_id
+        description: "ID shared by every transaction for one loan."
+        data_tests:
+          - not_null
+      - name: participant_id
+        description: "Participant's permanent ID."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('participant_history')
+                field: participant_id
+      - name: plan_id
+        description: "Plan the loan was taken from."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('plan_history')
+                field: plan_id
+      - name: transaction_date
+        description: "Date of the payout or repayment."
+        data_tests:
+          - not_null
+      - name: transaction_type
+        description: "DISBURSEMENT when money is paid out, REPAYMENT when it is paid back."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['DISBURSEMENT', 'REPAYMENT']
+      - name: transaction_amount
+        description: "Total amount in US dollars. Always positive for a valid row; the type gives the direction."
+        data_tests:
+          - not_null
+      - name: principal_amount
+        description: "Part of the amount that changes what is owed, in US dollars."
+        data_tests:
+          - not_null
+      - name: interest_amount
+        description: "Interest part of the amount, in US dollars. Zero for payouts."
+        data_tests:
+          - not_null
+      - name: outstanding_principal
+        description: "Amount still owed after this transaction, in US dollars."
+        data_tests:
+          - not_null
+      - name: annual_interest_rate
+        description: "Yearly interest rate. 0.08 means 8%."
+        data_tests:
+          - not_null
+      - name: loan_term_months
+        description: "Agreed length of the loan in months."
+        data_tests:
+          - not_null
+      - name: _source_file
+        description: "Name of the file the row came from."
+        data_tests:
+          - not_null
+      - name: _source_row_number
+        description: "Position of the row in its file. The first row after the header is 1."
+        data_tests:
+          - not_null
+
+  - name: checked_loan_transactions
+    description: "One row = one loan payout or repayment. Working table that holds valid and faulty rows together. Use loan_transactions for analysis."
+    columns:
+      - name: loan_transaction_id
+        description: "Unique ID of the loan transaction."
+      - name: loan_id
+        description: "ID shared by every transaction for one loan."
+      - name: participant_id
+        description: "Participant's permanent ID."
+      - name: plan_id
+        description: "Plan the loan was taken from."
+      - name: transaction_date
+        description: "Date of the payout or repayment."
+      - name: transaction_type
+        description: "DISBURSEMENT when money is paid out, REPAYMENT when it is paid back."
+      - name: transaction_amount
+        description: "Total amount in US dollars. Always positive for a valid row; the type gives the direction."
+      - name: principal_amount
+        description: "Part of the amount that changes what is owed, in US dollars."
+      - name: interest_amount
+        description: "Interest part of the amount, in US dollars. Zero for payouts."
+      - name: outstanding_principal
+        description: "Amount still owed after this transaction, in US dollars."
+      - name: annual_interest_rate
+        description: "Yearly interest rate. 0.08 means 8%."
+      - name: loan_term_months
+        description: "Agreed length of the loan in months."
+      - name: _source_file
+        description: "Name of the file the row came from."
+      - name: _source_row_number
+        description: "Position of the row in its file. The first row after the header is 1."
+      - name: failed_checks
+        description: "Every rule the row breaks, each with a reason code and an explanation. Empty when the row is valid."

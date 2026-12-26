@@ -1,0 +1,57 @@
+version: 2
+
+models:
+  - name: quarantined_record
+    description: "One row = one source row that was rejected, with the reason."
+    columns:
+      - name: quarantine_key
+        description: "Unique key made from the file name and row number, such as contributions.csv:120."
+        data_tests:
+          - not_null
+          - unique
+      - name: source_file
+        description: "File the rejected row came from."
+        data_tests:
+          - not_null
+      - name: source_row_number
+        description: "Position of the row in its file. The first row after the header is 1."
+        data_tests:
+          - not_null
+      - name: record_id
+        description: "Business ID of the row, such as the contribution ID. Several parts are joined with a bar. Parts that are missing or cannot be read are left out."
+      - name: reason_code
+        description: "First rule the row broke."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - MISSING_REQUIRED_VALUE
+                  - INVALID_DATE
+                  - INVALID_AMOUNT
+                  - DUPLICATE_RECORD
+                  - INVALID_BIRTH_DATE
+                  - UNKNOWN_PARTICIPANT
+                  - UNKNOWN_PLAN
+                  - UNKNOWN_FUND
+                  - UNKNOWN_LOAN
+                  - PLAN_MISMATCH
+                  - BALANCE_DOES_NOT_ADD_UP
+      - name: reason_detail
+        description: "Plain-language explanation of every rule the row broke."
+        data_tests:
+          - not_null
+      - name: amount
+        description: "Money on the row in US dollars, if it can be read. Uses contribution_amount, closing_balance or transaction_amount. Used to check totals from source to gold."
+      - name: raw_record
+        description: "The original row exactly as received, as JSON. May contain personal data."
+        data_tests:
+          - not_null
+      - name: run_id
+        description: "Pipeline run that loaded and rejected the row. Matches ops.pipeline_run."
+        data_tests:
+          - not_null
+      - name: quarantined_at
+        description: "When the row was rejected, in UTC."
+        data_tests:
+          - not_null

@@ -22,3 +22,9 @@ models:
       +schema: quarantine
     gold:
       +schema: gold
+
+# The dates this warehouse covers. Contributions, balances and loans outside
+# them are rejected.
+vars:
+  period_start: "2023-01-01"
+  period_end: "2025-12-31"

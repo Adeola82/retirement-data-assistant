@@ -13,9 +13,10 @@ dependencies = [
 [dependency-groups]
 dev = ["pytest==9.2.0"]
 
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+# The code is run from this folder and is not installed as a package.
+[tool.uv]
+package = false
 
-[tool.hatch.build.targets.wheel]
-packages = ["src/retirement_data"]
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

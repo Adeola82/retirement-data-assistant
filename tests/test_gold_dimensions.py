@@ -1,13 +1,7 @@
 """Check the gold dimensions, and prove that the dbt tests notice damage."""
 
-import json
-import shutil
-
-import duckdb
 import pytest
-from helpers import query
-
-from retirement_data.dbt_runner import run_dbt
+from helpers import dbt_failures_after_damage, query
 
 
 def test_counts(built):
@@ -81,10 +75,5 @@ DAMAGE = {
 def test_dbt_notices_damage(built, tmp_path, damage):
     """Damage a copy of the warehouse. The matching dbt test must fail."""
     sql, expected = DAMAGE[damage]
-    shutil.copy(built / "warehouse.duckdb", tmp_path)
-    with duckdb.connect(str(tmp_path / "warehouse.duckdb")) as connection:
-        assert connection.execute(sql).fetchone()[0] == 1
-    run_dbt(["test", "--select", "dim_participant"], tmp_path)
-    results = json.loads((tmp_path / "dbt_output" / "run_results.json").read_text())["results"]
-    failed = [result["unique_id"].split(".")[2] for result in results if result["status"] == "fail"]
+    failed = dbt_failures_after_damage(built, tmp_path, sql, "dim_participant")
     assert any(expected in name for name in failed), failed

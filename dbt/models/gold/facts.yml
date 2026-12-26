@@ -1,0 +1,233 @@
+version: 2
+
+models:
+  - name: fact_contribution
+    description: "One row = one contribution for one participant, plan, pay date, fund and source. One pay day normally creates several rows, because money is split across funds and sources."
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('contributions')
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [participant_key, plan_key, fund_key, pay_date_key, contribution_source]
+    columns:
+      - name: contribution_id
+        description: "Unique ID of the contribution."
+        data_tests:
+          - not_null
+          - unique
+      - name: participant_key
+        description: "Participant's details on the pay date. Joins to dim_participant."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_participant')
+                field: participant_key
+          - event_falls_within_version:
+              arguments:
+                dimension: ref('dim_participant')
+                date_key_column: pay_date_key
+      - name: plan_key
+        description: "Plan's rules on the pay date. Joins to dim_plan."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_plan')
+                field: plan_key
+          - event_falls_within_version:
+              arguments:
+                dimension: ref('dim_plan')
+                date_key_column: pay_date_key
+      - name: fund_key
+        description: "Fund the money was invested in. Joins to dim_fund."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_fund')
+                field: fund_key
+      - name: pay_date_key
+        description: "Pay date. Joins to date_key in dim_date."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: contribution_source
+        description: "Who paid and how it is taxed: EMPLOYEE_PRETAX, EMPLOYEE_ROTH or EMPLOYER_MATCH."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['EMPLOYEE_PRETAX', 'EMPLOYEE_ROTH', 'EMPLOYER_MATCH']
+      - name: contribution_amount
+        description: "Amount contributed, in US dollars. Can be added across any dimension."
+        data_tests:
+          - not_null
+
+  - name: fact_balance_monthly
+    description: "One row = one participant's holding in one plan and fund for one month. Balances are a snapshot: choose one month before adding closing_balance."
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('balances_monthly')
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [participant_key, plan_key, fund_key, month_end_date_key]
+    columns:
+      - name: balance_key
+        description: "Unique key made from the participant ID, plan ID, fund ID and month."
+        data_tests:
+          - not_null
+          - unique
+      - name: participant_key
+        description: "Participant's details at month-end. Joins to dim_participant."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_participant')
+                field: participant_key
+          - event_falls_within_version:
+              arguments:
+                dimension: ref('dim_participant')
+                date_key_column: month_end_date_key
+      - name: plan_key
+        description: "Plan that holds the balance, with its rules at month-end. Joins to dim_plan. In a plan-change month, the old plan's last row differs from plan_id in dim_participant."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_plan')
+                field: plan_key
+          - event_falls_within_version:
+              arguments:
+                dimension: ref('dim_plan')
+                date_key_column: month_end_date_key
+      - name: fund_key
+        description: "Fund that holds the balance. Joins to dim_fund."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_fund')
+                field: fund_key
+      - name: month_end_date_key
+        description: "Last day of the month. Joins to date_key in dim_date."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: opening_balance
+        description: "Value at the start of the month, in US dollars. Do not add across months."
+        data_tests:
+          - not_null
+      - name: contribution_amount
+        description: "Contributions received during the month, in US dollars."
+        data_tests:
+          - not_null
+      - name: loan_repayment_amount
+        description: "Loan principal and interest paid back in during the month, in US dollars."
+        data_tests:
+          - not_null
+      - name: loan_disbursement_amount
+        description: "Money paid out as loans during the month, in US dollars. Stored as a positive number."
+        data_tests:
+          - not_null
+      - name: net_transfer_amount
+        description: "Money moved in (positive) or out (negative) because of a plan change, in US dollars."
+        data_tests:
+          - not_null
+      - name: investment_gain_loss
+        description: "Market gain (positive) or loss (negative) during the month, in US dollars."
+        data_tests:
+          - not_null
+      - name: closing_balance
+        description: "Value at the end of the month, in US dollars. Can be added across participants, plans and funds, but NOT across months, because the same money would be counted again each month."
+        data_tests:
+          - not_null
+
+  - name: fact_loan_transaction
+    description: "One row = one loan payout or repayment. All rows with the same loan_id belong to one loan."
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('loan_transactions')
+    columns:
+      - name: loan_transaction_id
+        description: "Unique ID of the loan transaction."
+        data_tests:
+          - not_null
+          - unique
+      - name: loan_id
+        description: "ID shared by every transaction for one loan. Count distinct values to count loans."
+        data_tests:
+          - not_null
+      - name: participant_key
+        description: "Participant's details on the transaction date. Joins to dim_participant."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_participant')
+                field: participant_key
+          - event_falls_within_version:
+              arguments:
+                dimension: ref('dim_participant')
+                date_key_column: transaction_date_key
+      - name: plan_key
+        description: "Plan's rules on the transaction date. Joins to dim_plan."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_plan')
+                field: plan_key
+          - event_falls_within_version:
+              arguments:
+                dimension: ref('dim_plan')
+                date_key_column: transaction_date_key
+      - name: transaction_date_key
+        description: "Date of the payout or repayment. Joins to date_key in dim_date."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: transaction_type
+        description: "DISBURSEMENT when money is paid out, REPAYMENT when it is paid back."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['DISBURSEMENT', 'REPAYMENT']
+      - name: transaction_amount
+        description: "Total amount in US dollars, always positive. Filter by transaction_type before adding, or payouts and repayments will be mixed."
+        data_tests:
+          - not_null
+      - name: principal_amount
+        description: "Part of the amount that changes what is owed, in US dollars."
+        data_tests:
+          - not_null
+      - name: interest_amount
+        description: "Interest part of the amount, in US dollars. Zero for payouts."
+        data_tests:
+          - not_null
+      - name: outstanding_principal
+        description: "Amount still owed after this transaction, in US dollars. Do not add across transactions of the same loan; use the latest one."
+        data_tests:
+          - not_null
+      - name: annual_interest_rate
+        description: "Yearly interest rate. 0.08 means 8%."
+        data_tests:
+          - not_null
+      - name: loan_term_months
+        description: "Agreed length of the loan in months."
+        data_tests:
+          - not_null

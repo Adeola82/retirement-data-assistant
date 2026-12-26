@@ -20,25 +20,35 @@ class DbtError(Exception):
 
 
 def run_dbt(arguments, data_dir):
-    """Run a dbt command against the warehouse in data_dir."""
+    """Run a dbt command against the warehouse in data_dir.
+
+    Paths are set in the environment because not every dbt command accepts
+    them as options.
+    """
+    output_dir = data_dir / "dbt_output"
+    paths = {
+        "WAREHOUSE_PATH": str(data_dir / "warehouse.duckdb"),
+        "DBT_PROFILES_DIR": str(DBT_DIR),
+        "DBT_TARGET_PATH": str(output_dir),
+        "DBT_LOG_PATH": str(output_dir / "logs"),
+    }
     return subprocess.run(
-        [
-            sys.executable, "-m", "dbt.cli.main", *arguments, "--profiles-dir", ".",
-            "--target-path", str(data_dir / "dbt_output"), "--log-path", str(data_dir / "dbt_output" / "logs"),
-        ],
-        cwd=DBT_DIR,
-        env={**os.environ, "WAREHOUSE_PATH": str(data_dir / "warehouse.duckdb")},
-        capture_output=True,
-        text=True,
+        [sys.executable, "-m", "dbt.cli.main", *arguments],
+        cwd=DBT_DIR, env={**os.environ, **paths}, capture_output=True, text=True,
     )
+
+
+def last_output(run):
+    """Return the end of what dbt printed. Some errors only go to stderr."""
+    return f"{run.stdout[-1_000:]}\n{run.stderr[-1_000:]}".strip()
 
 
 def install_packages(data_dir):
     """Download dbt_utils the first time the project is used."""
     if not (DBT_DIR / "dbt_packages" / "dbt_utils").exists():
-        result = run_dbt(["deps"], data_dir)
-        if result.returncode != 0:
-            raise DbtError(f"dbt deps failed: {result.stdout[-1_500:]}")
+        run = run_dbt(["deps"], data_dir)
+        if run.returncode != 0:
+            raise DbtError(f"dbt could not download its packages: {last_output(run)}")
 
 
 def count_rows(warehouse_path, schema):
@@ -75,12 +85,12 @@ def run_and_log(arguments, test_step_name, data_dir, log):
 
     run = run_dbt(arguments, data_dir)
     if not results_path.exists():
-        raise DbtError(f"dbt could not run: {run.stdout[-1_500:]}{run.stderr[-500:]}")
+        raise DbtError(f"dbt could not run: {last_output(run)}")
 
     results = json.loads(results_path.read_text())["results"]
     failures = log_results(results, test_step_name, data_dir, log)
     if failures or run.returncode != 0:
-        raise DbtError("; ".join(failures) or run.stdout[-1_500:])
+        raise DbtError("; ".join(failures) or last_output(run))
 
 
 def log_results(results, test_step_name, data_dir, log):

@@ -10,7 +10,7 @@ SEED = 42
 START = date(2023, 1, 1)
 END = date(2025, 12, 31)
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-SOURCE_DIR = PROJECT_ROOT / "data" / "source"
+DATA_DIR = PROJECT_ROOT / "data"
 
 
 def make_rng(seed, stream):

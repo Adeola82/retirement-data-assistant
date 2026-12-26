@@ -1,5 +1,7 @@
 """Shared test data. Files go to a temporary folder, never to data/."""
 
+import csv
+from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 
 import pytest
@@ -23,5 +25,22 @@ def generated(tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
-def folder(generated):
-    return generated["first"]
+def answer_key(generated):
+    """The planted bad records, as {file name: {row number: reason code}}."""
+    with (generated["first"] / "planted_bad_records.csv").open(newline="", encoding="utf-8") as handle:
+        key = defaultdict(dict)
+        for row in csv.DictReader(handle):
+            key[row["source_file"]][int(row["source_row_number"])] = row["reason_code"]
+    return key
+
+
+@pytest.fixture(scope="session")
+def folder(generated, answer_key, tmp_path_factory):
+    """The source files with the planted rows taken out, leaving good data."""
+    clean = tmp_path_factory.mktemp("clean")
+    for path in (generated["first"] / "source").iterdir():
+        bad_rows = answer_key[path.name]
+        with path.open(encoding="utf-8") as source, (clean / path.name).open("w", encoding="utf-8") as target:
+            # Line 0 is the header, so line numbers match source row numbers.
+            target.writelines(line for number, line in enumerate(source) if number not in bad_rows)
+    return clean

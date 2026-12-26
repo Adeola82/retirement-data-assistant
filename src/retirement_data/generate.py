@@ -2,14 +2,19 @@
 
 from pathlib import Path
 
-from retirement_data import activity, reference_data
-from retirement_data.common import SEED, SOURCE_DIR, write_csv
+from retirement_data import activity, bad_records, reference_data
+from retirement_data.common import DATA_DIR, SEED, write_csv
 
 
-def generate_all(output_dir=SOURCE_DIR, seed=SEED):
-    """Write every source file and return the number of rows in each."""
-    output_dir = Path(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
+def generate_all(data_dir=DATA_DIR, seed=SEED):
+    """Write every source file and return the number of rows in each.
+
+    The answer key is kept outside the source folder because only the tests
+    may read it.
+    """
+    data_dir = Path(data_dir)
+    source_dir = data_dir / "source"
+    source_dir.mkdir(parents=True, exist_ok=True)
 
     funds = reference_data.generate_funds()
     plans = reference_data.generate_plan_history(seed)
@@ -30,6 +35,10 @@ def generate_all(output_dir=SOURCE_DIR, seed=SEED):
         "balances_monthly.csv": (activity.BALANCE_COLUMNS, balances),
         "loan_transactions.csv": (activity.LOAN_COLUMNS, loans),
     }
+    files, answer_key = bad_records.add_bad_records(files, seed)
+    files["control_totals.csv"] = (bad_records.CONTROL_COLUMNS, bad_records.make_control_totals(files))
+
     for name, (columns, rows) in files.items():
-        write_csv(output_dir / name, columns, rows)
+        write_csv(source_dir / name, columns, rows)
+    write_csv(data_dir / "planted_bad_records.csv", bad_records.ANSWER_KEY_COLUMNS, answer_key)
     return {name: len(rows) for name, (_, rows) in files.items()}

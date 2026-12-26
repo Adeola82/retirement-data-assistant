@@ -1,0 +1,249 @@
+version: 2
+
+models:
+  - name: dim_participant
+    description: "One row = one participant's details during one period. A change of address, salary, plan or employment status adds a new row (Type 2 history). Use is_current to count people."
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('participant_history')
+      - history_is_continuous:
+          arguments:
+            id_column: participant_id
+    columns:
+      - name: participant_key
+        description: "Unique key for this version of the participant. Fact tables join on it."
+        data_tests:
+          - not_null
+          - unique
+      - name: participant_id
+        description: "Participant's permanent ID."
+        data_tests:
+          - not_null
+      - name: first_name
+        description: "Invented first name. Personal data."
+        config:
+          meta:
+            contains_personal_data: true
+        data_tests:
+          - not_null
+      - name: last_name
+        description: "Invented last name. Personal data."
+        config:
+          meta:
+            contains_personal_data: true
+        data_tests:
+          - not_null
+      - name: birth_date
+        description: "Invented birth date. Personal data."
+        config:
+          meta:
+            contains_personal_data: true
+        data_tests:
+          - not_null
+      - name: hire_date
+        description: "Date the participant was hired."
+        data_tests:
+          - not_null
+      - name: termination_date
+        description: "Date employment ended. Empty while the participant is still employed."
+      - name: employment_status
+        description: "ACTIVE or TERMINATED."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['ACTIVE', 'TERMINATED']
+      - name: street_address
+        description: "Invented street address. Personal data."
+        config:
+          meta:
+            contains_personal_data: true
+        data_tests:
+          - not_null
+      - name: city
+        description: "Invented city. Personal data."
+        config:
+          meta:
+            contains_personal_data: true
+        data_tests:
+          - not_null
+      - name: state_code
+        description: "Two-letter US state code. Personal data."
+        config:
+          meta:
+            contains_personal_data: true
+        data_tests:
+          - not_null
+      - name: postal_code
+        description: "Postal code that is not assigned to a real place. Personal data."
+        config:
+          meta:
+            contains_personal_data: true
+        data_tests:
+          - not_null
+      - name: annual_salary
+        description: "Yearly salary in US dollars. Personal data."
+        config:
+          meta:
+            contains_personal_data: true
+        data_tests:
+          - not_null
+      - name: plan_id
+        description: "Plan the participant belongs to in this version. For amounts by plan, use the plan_key on the fact table instead."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_plan')
+                field: plan_id
+      - name: valid_from
+        description: "First day this version applies."
+        data_tests:
+          - not_null
+      - name: valid_to
+        description: "Day this version stops applying. The day itself is not included. 9999-12-31 means it still applies."
+        data_tests:
+          - not_null
+      - name: is_current
+        description: "True for the latest version. Filter on this to see each participant once."
+        data_tests:
+          - not_null
+
+  - name: dim_plan
+    description: "One row = one plan's rules during one period. A change to the employer match adds a new row (Type 2 history). Use is_current to count plans."
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('plan_history')
+      - history_is_continuous:
+          arguments:
+            id_column: plan_id
+    columns:
+      - name: plan_key
+        description: "Unique key for this version of the plan. Fact tables join on it."
+        data_tests:
+          - not_null
+          - unique
+      - name: plan_id
+        description: "Plan's permanent ID."
+        data_tests:
+          - not_null
+      - name: plan_name
+        description: "Invented plan name."
+        data_tests:
+          - not_null
+      - name: sponsor_name
+        description: "Invented name of the employer that offers the plan."
+        data_tests:
+          - not_null
+      - name: plan_type
+        description: "Type of plan: 401K or 403B."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['401K', '403B']
+      - name: employer_match_rate
+        description: "Share of employee savings that the employer matches. 0.50 means 50 cents per dollar."
+        data_tests:
+          - not_null
+      - name: match_limit_rate
+        description: "Highest share of salary that is matched. 0.06 means 6%."
+        data_tests:
+          - not_null
+      - name: valid_from
+        description: "First day this version applies."
+        data_tests:
+          - not_null
+      - name: valid_to
+        description: "Day this version stops applying. The day itself is not included. 9999-12-31 means it still applies."
+        data_tests:
+          - not_null
+      - name: is_current
+        description: "True for the latest version. Filter on this to see each plan once."
+        data_tests:
+          - not_null
+
+  - name: dim_fund
+    description: "One row = one fund."
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('funds')
+    columns:
+      - name: fund_key
+        description: "Unique key for the fund. Fact tables join on it."
+        data_tests:
+          - not_null
+          - unique
+      - name: fund_id
+        description: "Fund's permanent ID."
+        data_tests:
+          - not_null
+          - unique
+      - name: fund_name
+        description: "Invented fund name."
+        data_tests:
+          - not_null
+      - name: asset_class
+        description: "Type of investment: STOCK, BOND, TARGET_DATE or STABLE_VALUE."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['STOCK', 'BOND', 'TARGET_DATE', 'STABLE_VALUE']
+      - name: risk_level
+        description: "Risk from 1 (lowest) to 5 (highest)."
+        data_tests:
+          - not_null
+      - name: expense_ratio
+        description: "Yearly cost as a share of the investment. 0.0050 means 0.50%. For information only: no fees are deducted from balances."
+        data_tests:
+          - not_null
+
+  - name: dim_date
+    description: "One row = one calendar day, from 1 January 2023 to 31 December 2025."
+    columns:
+      - name: date_key
+        description: "The date as a number, such as 20240131. Fact tables join on it."
+        data_tests:
+          - not_null
+          - unique
+      - name: calendar_date
+        description: "The date."
+        data_tests:
+          - not_null
+          - unique
+      - name: year_number
+        description: "Calendar year."
+        data_tests:
+          - not_null
+      - name: quarter_number
+        description: "Quarter of the year, 1 to 4."
+        data_tests:
+          - not_null
+      - name: month_number
+        description: "Month of the year, 1 to 12."
+        data_tests:
+          - not_null
+      - name: day_of_month
+        description: "Day of the month, 1 to 31."
+        data_tests:
+          - not_null
+      - name: month_name
+        description: "Name of the month."
+        data_tests:
+          - not_null
+      - name: day_name
+        description: "Name of the weekday."
+        data_tests:
+          - not_null
+      - name: is_weekend
+        description: "True on Saturday and Sunday."
+        data_tests:
+          - not_null
+      - name: is_month_end
+        description: "True on the last day of a month."
+        data_tests:
+          - not_null

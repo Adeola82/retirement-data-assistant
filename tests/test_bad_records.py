@@ -8,7 +8,7 @@ from retirement_data.bad_records import AMOUNT_COLUMNS, REASON_CODES
 
 @pytest.fixture(scope="module")
 def source(generated):
-    return generated["first"] / "source"
+    return generated / "source"
 
 
 def read_text(path):

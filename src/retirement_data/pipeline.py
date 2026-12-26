@@ -29,6 +29,8 @@ def run(data_dir=DATA_DIR, seed=SEED, generate=True, build_models=True):
         if build_models:
             build(["silver", "quarantine"], data_dir, log)
             row_counts["quarantined"] = count_rows(warehouse_path, "quarantine")
+            build(["gold"], data_dir, log)
+            row_counts["gold"] = count_rows(warehouse_path, "gold")
     except BaseException as error:
         log.finish("FAILED", error, **row_counts)
         raise

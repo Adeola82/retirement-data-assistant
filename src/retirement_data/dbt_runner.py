@@ -59,7 +59,9 @@ def build(layers, data_dir, log):
     results_path = data_dir / "dbt_output" / "run_results.json"
     results_path.unlink(missing_ok=True)
 
-    run = run_dbt(["build", "--select", *(f"path:models/{layer}" for layer in layers)], data_dir)
+    # "buildable" leaves out tests that need a layer which is not built yet.
+    paths = [f"path:models/{layer}" for layer in layers]
+    run = run_dbt(["build", "--indirect-selection", "buildable", "--select", *paths], data_dir)
     if not results_path.exists():
         raise DbtError(f"dbt could not run: {run.stdout[-1_500:]}{run.stderr[-500:]}")
 

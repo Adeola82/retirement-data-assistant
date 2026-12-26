@@ -15,14 +15,6 @@ from retirement_data.load import FILE_COLUMNS
 DATA_FILES = [name for name in FILE_COLUMNS if name != "control_totals.csv"]
 
 
-@pytest.fixture(scope="module")
-def built(generated, tmp_path_factory):
-    """A data folder after one full run. Tests must not change it."""
-    data_dir = copy_source(generated, tmp_path_factory.mktemp("built"))
-    pipeline.run(data_dir, generate=False)
-    return data_dir
-
-
 def test_pipeline_runs_without_the_answer_key(built):
     assert not (built / "planted_bad_records.csv").exists()
 
@@ -90,13 +82,14 @@ def test_raw_record_is_the_original_row(built):
 def test_run_log_covers_every_table(built):
     ((status, quarantined),) = query(built, "select status, quarantined_row_count from ops.pipeline_run")
     assert (status, quarantined) == ("SUCCESS", 61)
-    logged = query(built, "select step_name from ops.pipeline_step where layer in ('silver', 'quarantine')")
+    logged = query(built, "select step_name from ops.pipeline_step where layer in ('silver', 'quarantine', 'gold')")
     actual = query(built, """
         select table_schema || '.' || table_name from information_schema.tables
-        where table_schema in ('silver', 'quarantine')
+        where table_schema in ('silver', 'quarantine', 'gold')
     """)
     assert sorted(logged) == sorted(actual)
-    assert query(built, "select status, error_message from ops.pipeline_step where layer = 'test'") == [("SUCCESS", None)]
+    tests = query(built, "select step_name, status, error_message from ops.pipeline_step where layer = 'test' order by 1")
+    assert tests == [("gold_tests", "SUCCESS", None), ("silver_and_quarantine_tests", "SUCCESS", None)]
 
 
 def test_every_dbt_table_and_column_is_described(built):

@@ -15,5 +15,5 @@ def query(data_dir, sql):
 
 def copy_source(generated, target):
     """Copy the generated source files into a new data folder."""
-    shutil.copytree(generated["first"] / "source", target / "source")
+    shutil.copytree(generated / "source", target / "source")
     return target

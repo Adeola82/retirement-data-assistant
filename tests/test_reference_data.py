@@ -46,20 +46,20 @@ def test_exact_counts(folder, plans, people):
     assert len(people) == 5_000
 
 
-def test_same_seed_gives_identical_files(generated):
+def test_same_seed_gives_identical_files(generated, generated_again):
     def contents(folder):
         return {path.relative_to(folder): path.read_bytes() for path in folder.rglob("*.csv")}
 
-    first, repeat = contents(generated["first"]), contents(generated["repeat"])
+    first, repeat = contents(generated), contents(generated_again["repeat"])
     assert len(first) == 8
     assert first.keys() == repeat.keys()
     for name in first:
         assert first[name] == repeat[name], name
 
 
-def test_different_seed_gives_different_data(generated):
+def test_different_seed_gives_different_data(generated, generated_again):
     for name in ("participant_history.csv", "contributions.csv"):
-        first, other = generated["first"] / "source" / name, generated["other_seed"] / "source" / name
+        first, other = generated / "source" / name, generated_again["other_seed"] / "source" / name
         assert first.read_bytes() != other.read_bytes()
 
 

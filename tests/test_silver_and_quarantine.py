@@ -89,7 +89,11 @@ def test_run_log_covers_every_table(built):
     """)
     assert sorted(logged) == sorted(actual)
     tests = query(built, "select step_name, status, error_message from ops.pipeline_step where layer = 'test' order by 1")
-    assert tests == [("gold_tests", "SUCCESS", None), ("silver_and_quarantine_tests", "SUCCESS", None)]
+    assert tests == [
+        ("gold_tests", "SUCCESS", None),
+        ("reconciliation_tests", "SUCCESS", None),
+        ("silver_and_quarantine_tests", "SUCCESS", None),
+    ]
 
 
 def test_every_dbt_table_and_column_is_described(built):

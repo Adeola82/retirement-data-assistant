@@ -12,6 +12,7 @@ from retirement_data.common import PROJECT_ROOT
 from retirement_data.run_log import utc_now
 
 DBT_DIR = PROJECT_ROOT / "dbt"
+RECONCILIATION = "path:tests/reconciliation"
 
 
 class DbtError(Exception):
@@ -50,7 +51,20 @@ def count_rows(warehouse_path, schema):
 
 
 def build(layers, data_dir, log):
-    """Build and test the given layers. Raise DbtError if anything fails.
+    """Build and test the given layers."""
+    # "buildable" leaves out tests that need a layer which is not built yet.
+    paths = [f"path:models/{layer}" for layer in layers]
+    arguments = ["build", "--indirect-selection", "buildable", "--select", *paths, "--exclude", RECONCILIATION]
+    run_and_log(arguments, f"{'_and_'.join(layers)}_tests", data_dir, log)
+
+
+def reconcile(data_dir, log):
+    """Check the totals from source to gold, once every layer is built."""
+    run_and_log(["test", "--select", RECONCILIATION], "reconciliation_tests", data_dir, log)
+
+
+def run_and_log(arguments, test_step_name, data_dir, log):
+    """Run dbt and log the results. Raise DbtError if anything fails.
 
     One step is logged for each table, and one for all the tests together.
     """
@@ -59,19 +73,17 @@ def build(layers, data_dir, log):
     results_path = data_dir / "dbt_output" / "run_results.json"
     results_path.unlink(missing_ok=True)
 
-    # "buildable" leaves out tests that need a layer which is not built yet.
-    paths = [f"path:models/{layer}" for layer in layers]
-    run = run_dbt(["build", "--indirect-selection", "buildable", "--select", *paths], data_dir)
+    run = run_dbt(arguments, data_dir)
     if not results_path.exists():
         raise DbtError(f"dbt could not run: {run.stdout[-1_500:]}{run.stderr[-500:]}")
 
     results = json.loads(results_path.read_text())["results"]
-    failures = log_results(results, layers, data_dir, log)
+    failures = log_results(results, test_step_name, data_dir, log)
     if failures or run.returncode != 0:
         raise DbtError("; ".join(failures) or run.stdout[-1_500:])
 
 
-def log_results(results, layers, data_dir, log):
+def log_results(results, test_step_name, data_dir, log):
     """Write dbt's results to the run log and return a line for each failure."""
     failures, tests = [], []
     with duckdb.connect(str(data_dir / "warehouse.duckdb"), read_only=True) as connection:
@@ -96,7 +108,7 @@ def log_results(results, layers, data_dir, log):
         messages = [message for _, message in tests if message]
         started_at, ended_at = run_times([result for result, _ in tests])
         log.add_finished_step(
-            f"{'_and_'.join(layers)}_tests", "test", started_at, ended_at, None, "; ".join(messages)[:2_000] or None
+            test_step_name, "test", started_at, ended_at, None, "; ".join(messages)[:2_000] or None
         )
     return failures
 

@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from retirement_data.common import DATA_DIR, SEED
-from retirement_data.dbt_runner import build, count_rows
+from retirement_data.dbt_runner import build, count_rows, reconcile
 from retirement_data.generate import generate_all
 from retirement_data.load import load_bronze
 from retirement_data.run_log import start_run
@@ -31,6 +31,7 @@ def run(data_dir=DATA_DIR, seed=SEED, generate=True, build_models=True):
             row_counts["quarantined"] = count_rows(warehouse_path, "quarantine")
             build(["gold"], data_dir, log)
             row_counts["gold"] = count_rows(warehouse_path, "gold")
+            reconcile(data_dir, log)
     except BaseException as error:
         log.finish("FAILED", error, **row_counts)
         raise
